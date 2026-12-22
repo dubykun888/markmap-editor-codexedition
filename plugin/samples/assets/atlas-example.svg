@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="260" viewBox="0 0 480 260" role="img" aria-labelledby="title desc">
+  <title id="title">灵感地图示例插画</title>
+  <desc id="desc">暖纸色底上，一张由节点和连线组成的小型思维导图。</desc>
+  <defs>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#cbbda8" />
+    </pattern>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f8f1e4" />
+      <stop offset="1" stop-color="#efe3d2" />
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="478" height="258" rx="16" fill="url(#paper)" stroke="#cdbba5" stroke-width="2" />
+  <rect x="1" y="1" width="478" height="258" rx="16" fill="url(#dots)" opacity=".7" />
+
+  <path d="M240 130 C198 130 188 80 130 76" fill="none" stroke="#3e7368" stroke-width="3" stroke-linecap="round" />
+  <path d="M240 130 C295 130 315 70 356 70" fill="none" stroke="#bc6c3f" stroke-width="3" stroke-linecap="round" />
+  <path d="M240 130 C298 130 315 190 362 190" fill="none" stroke="#60769d" stroke-width="3" stroke-linecap="round" />
+  <path d="M240 130 C192 130 180 190 122 194" fill="none" stroke="#9a7654" stroke-width="3" stroke-linecap="round" stroke-dasharray="5 7" />
+
+  <circle cx="240" cy="130" r="44" fill="#264b44" />
+  <circle cx="240" cy="130" r="51" fill="none" stroke="#264b44" stroke-opacity=".22" stroke-width="2" />
+  <text x="240" y="126" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei UI, sans-serif" font-size="18" font-weight="700" fill="#fffaf0">想法</text>
+  <text x="240" y="146" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei UI, sans-serif" font-size="10" letter-spacing="2" fill="#d8e8dc">ATLAS</text>
+
+  <circle cx="130" cy="76" r="23" fill="#3e7368" />
+  <text x="130" y="81" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei UI, sans-serif" font-size="14" font-weight="600" fill="#fffaf0">灵感</text>
+
+  <circle cx="356" cy="70" r="25" fill="#bc6c3f" />
+  <text x="356" y="75" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei UI, sans-serif" font-size="14" font-weight="600" fill="#fffaf0">行动</text>
+
+  <circle cx="362" cy="190" r="25" fill="#60769d" />
+  <text x="362" y="195" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei UI, sans-serif" font-size="14" font-weight="600" fill="#fffaf0">复盘</text>
+
+  <circle cx="122" cy="194" r="23" fill="#9a7654" />
+  <text x="122" y="199" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei UI, sans-serif" font-size="14" font-weight="600" fill="#fffaf0">对话</text>
+
+  <text x="24" y="28" font-family="Courier New, monospace" font-size="10" letter-spacing="2.4" fill="#96714f">SAMPLE PLATE · 01</text>
+</svg>

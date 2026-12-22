@@ -1,0 +1,33 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "markmap-editor",
+  "version": "1.4.0",
+  "description": "Edit local Markdown as a navigable mind map, a live preview, or plain text. Quote a branch into a Codex draft.",
+  "author": { "name": "dubykun888" },
+  "homepage": "https://github.com/dubykun888/markmap-editor-codexedition",
+  "repository": "https://github.com/dubykun888/markmap-editor-codexedition",
+  "license": "LicenseRef-MITNC-1.0",
+  "keywords": ["markdown", "mindmap", "markmap", "脑图"],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "Markmap Editor",
+        "shortDescription": "在 Codex 里用脑图、Markdown 和纯文本编辑同一份本地文档",
+        "longDescription": "在对话旁整理思路，调整主题层级，预览本地图片，引用选中的分支。保存时检查磁盘冲突。需要本机安装 Node.js 22.13 或更高版本。",
+        "developerName": "dubykun888",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://github.com/dubykun888/markmap-editor-codexedition",
+        "defaultPrompt": [
+          "打开 Markmap 脑图工作台",
+          "用脑图打开当前项目的 README.md",
+          "在 Markmap 中打开带图片的样例"
+        ],
+        "brandColor": "#2D7A6E",
+        "composerIcon": "./icon.svg",
+        "logo": "./icon.svg"
+      }
+    }
+  }
+}

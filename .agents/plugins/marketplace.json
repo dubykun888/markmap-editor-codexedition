@@ -1,0 +1,12 @@
+{
+  "name": "dubykun-plugins",
+  "interface": { "displayName": "dubykun888" },
+  "plugins": [
+    {
+      "name": "markmap-editor",
+      "source": { "source": "local", "path": "./plugin" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

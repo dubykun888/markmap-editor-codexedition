@@ -1,0 +1,37 @@
+{
+  "name": "markmap-editor-codexedition",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Markdown and Markmap editor plugin for Codex",
+  "license": "LicenseRef-MITNC-1.0",
+  "repository": "github:dubykun888/markmap-editor-codexedition",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node plugin/scripts/markmap.mjs",
+    "build": "node tools/build-client.mjs",
+    "typecheck": "tsc --noEmit -p plugin/client/tsconfig.json",
+    "test:client": "node --test plugin/client/test/*.test.mjs",
+    "test:host": "node --test plugin/host/test/*.test.mjs",
+    "test:plugin": "node --test tests/*.test.mjs",
+    "test:browser": "node tools/browser-smoke.mjs && node tools/panel-smoke.mjs",
+    "test:core": "node --test plugin/core/test/*.test.mjs",
+    "test": "node --test plugin/host/test/*.test.mjs plugin/core/test/*.test.mjs plugin/client/test/*.test.mjs tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "dompurify": "^3.5.1",
+    "esbuild": "0.28.2",
+    "markdown-it": "14.3.4",
+    "markmap-lib": "0.18.13",
+    "markmap-view": "0.18.13",
+    "playwright-core": "^1.66.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^5.9.0"
+  }
+}

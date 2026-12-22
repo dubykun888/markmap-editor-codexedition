@@ -1,0 +1,4 @@
+interface:
+  display_name: "Markmap Editor"
+  short_description: "在 Codex 中用脑图、Markdown 与纯文本编辑本地文件"
+  default_prompt: "使用 $markmap-editor 打开当前工作区的脑图工作台。"

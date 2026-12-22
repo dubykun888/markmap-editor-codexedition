@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">灵感指南针</title>
+  <desc id="desc">一枚青绿色圆章，中间是一支暖橙色指针。</desc>
+  <circle cx="48" cy="48" r="45" fill="#f6eddf" stroke="#cdbba5" stroke-width="2" />
+  <circle cx="48" cy="48" r="34" fill="#264b44" />
+  <circle cx="48" cy="48" r="26" fill="none" stroke="#e8dcc9" stroke-opacity=".35" stroke-width="1" />
+  <path d="M48 20 56 48 48 76 40 48Z" fill="#bc6c3f" />
+  <path d="M48 20 56 48H48Z" fill="#f1ae79" />
+  <circle cx="48" cy="48" r="6" fill="#fff6e8" stroke="#264b44" stroke-width="3" />
+</svg>

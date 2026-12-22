@@ -1,0 +1,29 @@
+name: Verify Markmap Editor
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run build
+      - run: git diff --exit-code -- plugin/client/dist/client.js plugin/LICENSE plugin/THIRD_PARTY_NOTICES.md
+      - run: npm test
+      - run: npm run test:browser
