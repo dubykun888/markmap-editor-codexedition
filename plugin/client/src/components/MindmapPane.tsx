@@ -5,6 +5,7 @@ import { Markmap, type IMarkmapOptions } from 'markmap-view';
 import DOMPurify from 'dompurify';
 import { buildNodeChatQuote } from '../chatQuote';
 import { canQuote } from '../bridge';
+import { fitOnOpen, keepFolds, type MapView } from '../mapView';
 import {
   inlineStandaloneImages,
   resolveMarkdownImageUrl,
@@ -26,6 +27,7 @@ import {
 import {
   IconAddChild,
   IconAddSibling,
+  IconAlignColumns,
   IconArrowDown,
   IconArrowUp,
   IconDemote,
@@ -47,6 +49,9 @@ export interface MindmapEditor {
 }
 
 interface MindmapPaneProps {
+  view: MapView;
+  autoAlign: boolean;
+  onAutoAlign: (enabled: boolean) => void;
   t: TranslateFn;
   draft: string;
   /** Host absolute path of the open document; local images resolve beside it. */
@@ -160,6 +165,9 @@ function extractStartLine(nodeEl: Element | null): number | null {
 }
 
 export function MindmapPane({
+  view,
+  autoAlign,
+  onAutoAlign,
   t,
   draft,
   documentPath,
@@ -191,17 +199,11 @@ export function MindmapPane({
   const [failure, setFailure] = React.useState<{ outline: OutlineAnalysis; phase: FailurePhase } | null>(null);
   const error = failure?.outline === outline ? failure.phase : null;
   const hasError = !!error;
-  const hasFittedRef = React.useRef(false);
-  const fittedShapeRef = React.useRef<string | null>(null);
   const pendingFocusInputRef = React.useRef(false);
   const pendingFocusEndRef = React.useRef(false);
   const pointerDownPosRef = React.useRef<{ x: number; y: number } | null>(null);
 
   const transformer = React.useMemo(() => createOfflineTransformer(), []);
-  const shapeKey = React.useMemo(
-    () => outline.nodes.map((n) => `${n.parentId ?? ''}:${n.kind}:${n.level}`).join('|'),
-    [outline]
-  );
 
   const showFailure = (phase: FailurePhase) => {
     rendered.current = null;
@@ -314,8 +316,10 @@ export function MindmapPane({
       return;
     }
     mmRef.current = mm;
-    hasFittedRef.current = false;
-    fittedShapeRef.current = null;
+    if (view.transform) mm.svg.call(mm.zoom.transform, view.transform);
+    mm.zoom.on('zoom.editor', ({ transform }: { transform: NonNullable<MapView['transform']> }) => {
+      view.transform = transform;
+    });
 
     const onPointerDown = (e: PointerEvent) => {
       pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
@@ -372,14 +376,16 @@ export function MindmapPane({
       svg.removeEventListener('click', onClick);
       svg.removeEventListener('dblclick', onDoubleClick, true);
       mmRef.current = null;
+      mm.zoom.on('zoom.editor', null);
       // A queued D3 zoom can try to measure a detached percentage-sized
       // SVG when switching modes immediately after fitting the map.
       mm.svg.interrupt();
       mm.destroy();
     };
-  }, [hasError]);
+  }, [hasError, view]);
 
-  // Re-apply theme palette when theme changes
+  // A layout toggle only remeasures existing labels. Preserve fold state,
+  // the document history and the user's camera.
   React.useEffect(() => {
     const mm = mmRef.current;
     const frame = rendered.current;
@@ -395,7 +401,7 @@ export function MindmapPane({
     };
     void repaint();
     return () => { current = false; };
-  }, [themeTick]);
+  }, [themeTick, autoAlign]);
 
   // Transform & render data whenever draft changes (never feeds back to state)
   React.useEffect(() => {
@@ -403,26 +409,10 @@ export function MindmapPane({
     const svg = svgRef.current;
     if (!mm || !svg || hasError) return;
     setFailure(null);
-    if (outline.nodes.length === 0) {
-      hasFittedRef.current = false;
-      fittedShapeRef.current = null;
-      return;
-    }
+    if (outline.nodes.length === 0) return;
 
     let current = true;
-    let imageFitTimer: number | undefined;
-    const onImageLoad = (event: Event) => {
-      const target = event.target as Element | null;
-      if (!target || target.tagName?.toLowerCase() !== 'img') return;
-      if (imageFitTimer !== undefined) window.clearTimeout(imageFitTimer);
-      // Markmap's own ResizeObserver lays the nodes out again ~100ms after
-      // the image changes the foreignObject size; fit after that relayout.
-      imageFitTimer = window.setTimeout(() => {
-        imageFitTimer = undefined;
-        if (current && mmRef.current === mm) mm.fit().catch(() => {});
-      }, 240);
-    };
-    svg.addEventListener('load', onImageLoad, true);
+    let stopFit: (() => void) | undefined;
     const draw = async () => {
       let phase: FailurePhase = 'transform';
       try {
@@ -434,12 +424,16 @@ export function MindmapPane({
         const sanitized = prepareNodeTree(root, index, resolveImage);
         phase = 'render';
         rendered.current = index;
-        await mm.setData(sanitized);
-        if (current && mmRef.current === mm &&
-            (!hasFittedRef.current || fittedShapeRef.current !== shapeKey)) {
-          hasFittedRef.current = true;
-          fittedShapeRef.current = shapeKey;
-          mm.fit().catch(() => {});
+        const previous = view.tree;
+        if (previous) keepFolds(previous, sanitized);
+        view.tree = sanitized;
+        // Markmap keys include the node's ordinal and title. A single edit
+        // can make the rest of a large tree animate out and back in.
+        await mm.setData(sanitized, previous ? { duration: 0 } : undefined);
+        if (!current || mmRef.current !== mm) return;
+        if (previous) mm.setOptions(mapTheme(hostRef.current));
+        if (!view.transform && hostRef.current) {
+          stopFit = fitOnOpen(mm, svg, hostRef.current);
         }
       } catch {
         if (current && mmRef.current === mm) showFailure(phase);
@@ -448,11 +442,10 @@ export function MindmapPane({
     void draw();
     return () => {
       current = false;
-      svg.removeEventListener('load', onImageLoad, true);
-      if (imageFitTimer !== undefined) window.clearTimeout(imageFitTimer);
+      stopFit?.();
       rendered.current = null;
     };
-  }, [documentPath, draft, outline, transformer, hasError, shapeKey]);
+  }, [documentPath, draft, outline, transformer, hasError, view]);
 
   // Sync visual selection highlight on rendered SVG nodes
   React.useEffect(() => {
@@ -469,36 +462,11 @@ export function MindmapPane({
     applyHighlight();
     const timer = window.setTimeout(applyHighlight, 320);
     return () => window.clearTimeout(timer);
-  }, [selectedNode?.id, selectedNode?.line, draft, themeTick]);
+  }, [selectedNode?.id, selectedNode?.line, draft, themeTick, autoAlign]);
 
   const handleFit = () => {
     mmRef.current?.fit().catch(() => {});
   };
-
-  // Both the inspector and the embedding panel can resize the canvas.
-  // Coalesce resize bursts and re-fit when a hidden panel becomes visible.
-  React.useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg || hasError || typeof ResizeObserver === 'undefined') return;
-    let timer: number | undefined;
-    let width = svg.clientWidth;
-    let height = svg.clientHeight;
-    const observer = new ResizeObserver(() => {
-      if (svg.clientWidth === width && svg.clientHeight === height) return;
-      width = svg.clientWidth;
-      height = svg.clientHeight;
-      window.clearTimeout(timer);
-      if (!width || !height) return;
-      timer = window.setTimeout(() => {
-        if (rendered.current) handleFit();
-      }, 80);
-    });
-    observer.observe(svg);
-    return () => {
-      window.clearTimeout(timer);
-      observer.disconnect();
-    };
-  }, [hasError]);
 
   const handleZoom = (factor: number) => {
     mmRef.current?.rescale(factor).catch(() => {});
@@ -785,7 +753,7 @@ export function MindmapPane({
 
   return (
     <section
-      className="mm-map-pane"
+      className={`mm-map-pane${autoAlign ? ' is-aligned' : ''}`}
       ref={hostRef}
       aria-label={t('mode.mindmap')}
       onClickCapture={(e) => {
@@ -858,11 +826,23 @@ export function MindmapPane({
             >
               {t('map.reset')}
             </button>
+            <button
+              type="button"
+              className={`mm-btn mm-btn-surface mm-btn-sm${autoAlign ? ' is-pressed' : ''}`}
+              onClick={() => onAutoAlign(!autoAlign)}
+              aria-pressed={autoAlign}
+              aria-label={t('map.align')}
+              title={t('map.alignHint')}
+            >
+              <IconAlignColumns size={15} />
+              <span>{t('map.align')}</span>
+            </button>
             {selectedNode && (
               <button
                 type="button"
                 className="mm-btn mm-btn-primary mm-btn-sm mm-quote-chat-btn"
                 onClick={handleQuoteToChat}
+                aria-label={t(canQuote() ? 'chat.quoteButton' : 'chat.copyButton')}
                 title={t(canQuote() ? 'chat.quoteButtonTitle' : 'chat.copyButtonTitle')}
               >
                 <IconQuoteToChat size={15} />

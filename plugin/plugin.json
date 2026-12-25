@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "markmap-editor",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Edit local Markdown as a navigable mind map, a live preview, or plain text. Quote a branch into a Codex draft.",
   "author": { "name": "dubykun888" },
   "homepage": "https://github.com/dubykun888/markmap-editor-codexedition",

@@ -6,12 +6,14 @@ import { canQuote, isApp, quoteDraft } from '../bridge';
 import { IconAlert } from '../icons';
 import {
   getRecoveries,
+  loadAutoAlign,
   loadLastMode,
   loadRecentFiles,
   pathKey,
   recordRecentFile,
   recordRecovery,
   removeRecentFile,
+  saveAutoAlign,
   saveLastMode,
   subscribeRecoveries,
 } from '../storage';
@@ -35,6 +37,7 @@ import {
 } from './Dialogs';
 import { MarkdownPane } from './MarkdownPane';
 import { MindmapPane, type MindmapEditor } from './MindmapPane';
+import type { MapView } from '../mapView';
 import { RecoveryNotice } from './RecoveryNotice';
 import { PlainTextPane } from './PlainTextPane';
 import { TopBar } from './TopBar';
@@ -128,6 +131,9 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
   const [mode, setMode] = React.useState<EditorMode>(() => initialMode ?? loadLastMode());
 
   const [doc, setDoc, docRef] = useLiveState<ActiveDoc | null>(null);
+  // Keep the camera across source edits and reloads, never between files.
+  const mapView = React.useMemo<MapView>(() => ({}), [doc?.path]);
+  const [autoAlign, setAutoAlign] = React.useState(loadAutoAlign);
   const [draft, setDraft, draftRef] = useLiveState('');
   const [titleDirty, setTitleDirty, titleDirtyRef] = useLiveState(false);
   const [history, setHistory, historyRef] = useLiveState<HistoryState>({
@@ -810,6 +816,12 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
         ) : (
           <MindmapPane
             key={doc.instance}
+            view={mapView}
+            autoAlign={autoAlign}
+            onAutoAlign={(enabled) => {
+              setAutoAlign(enabled);
+              saveAutoAlign(enabled);
+            }}
             t={t}
             draft={draft}
             documentPath={doc.path}

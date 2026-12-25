@@ -77,7 +77,11 @@ export async function mount(ctx, initial = file(A, '# A'), mode = 'text', storag
   const navigator = { clipboard: { writeText: async value => clipboard.push(value) } };
   // Exercise the actual Markdown transformer, with a recorder in place of SVG rendering.
   const renderer = {
-    svg: { interrupt() {} },
+    svg: { interrupt() {}, call(method, arg) { method(this, arg); } },
+    zoom: {
+      on(_, listener) { this.listener = listener; },
+      transform(_, transform) { renderer.restored = transform; },
+    },
     setOptions() {}, renderData() {}, destroy() {}, async fit() {},
     async setData(root) { this.root = root; },
   };

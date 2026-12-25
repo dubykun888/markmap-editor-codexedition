@@ -2,6 +2,7 @@ import type { EditorMode, RecentFileItem } from './types';
 
 const RECENT_KEY = 'codex.markmap.recent.v1';
 const MODE_KEY = 'codex.markmap.mode.v1';
+const ALIGN_KEY = 'codex.markmap.align.v1';
 const RECOVERY_KEY = 'codex.markmap.recoveries.v1';
 const MAX_RECENT = 8;
 
@@ -150,4 +151,12 @@ export function loadLastMode(): EditorMode {
 
 export function saveLastMode(mode: EditorMode): void {
   safeSet(MODE_KEY, mode);
+}
+
+export function loadAutoAlign(): boolean {
+  return safeGet(ALIGN_KEY) === 'true';
+}
+
+export function saveAutoAlign(enabled: boolean): void {
+  safeSet(ALIGN_KEY, String(enabled));
 }

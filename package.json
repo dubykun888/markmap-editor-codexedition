@@ -1,6 +1,6 @@
 {
   "name": "markmap-editor-codexedition",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Local Markdown and Markmap editor plugin for Codex",
@@ -16,7 +16,7 @@
     "test:client": "node --test plugin/client/test/*.test.mjs",
     "test:host": "node --test plugin/host/test/*.test.mjs",
     "test:plugin": "node --test tests/*.test.mjs",
-    "test:browser": "node tools/browser-smoke.mjs && node tools/panel-smoke.mjs",
+    "test:browser": "node tools/browser-smoke.mjs && node tools/panel-smoke.mjs && node tools/layout-smoke.mjs",
     "test:core": "node --test plugin/core/test/*.test.mjs",
     "test": "node --test plugin/host/test/*.test.mjs plugin/core/test/*.test.mjs plugin/client/test/*.test.mjs tests/*.test.mjs"
   },

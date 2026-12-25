@@ -1386,6 +1386,7 @@ button, input, select, textarea {
 
 .mm-map-stage {
   position: relative;
+  container: mm-stage / inline-size;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -1415,7 +1416,6 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
   pointer-events: none;
 }
@@ -1438,6 +1438,8 @@ button, input, select, textarea {
   font-family: var(--mm-font-mono);
   font-size: 12px;
   color: var(--mm-fg-muted);
+  min-width: 0;
+  white-space: nowrap;
   max-width: min(460px, 100%);
 }
 
@@ -1450,6 +1452,7 @@ button, input, select, textarea {
 
 .mm-map-controls {
   padding: 3px 6px;
+  flex-shrink: 0;
   max-width: 100%;
   flex-wrap: wrap;
 }
@@ -1596,6 +1599,33 @@ button, input, select, textarea {
   padding: 2px 4px;
   border-radius: 5px;
   transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+/* Markmap uses each label's measured scrollWidth to position its children.
+   Give parents a common advance so the native layout also routes the links
+   to the correct column. A leaf can keep its short underline. */
+.mm-map-pane.is-aligned .markmap-foreign > div {
+  width: 240px;
+}
+
+.mm-map-pane.is-aligned .markmap-foreign > div > div {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+
+.mm-map-pane.is-aligned .markmap-node:has(> circle) > .markmap-foreign > div > div {
+  width: 100%;
+}
+
+.mm-map-pane.is-aligned .markmap-foreign pre {
+  white-space: pre-wrap;
+}
+
+.mm-map-pane.is-aligned .markmap-foreign table {
+  width: 100%;
+  table-layout: fixed;
 }
 
 .mm-studio .markmap-highlight rect {
@@ -2165,6 +2195,24 @@ button, input, select, textarea {
 
 /* ---------------- Responsive ---------------- */
 
+/* Keep the toolbar on one row when selection adds the quote action.
+   The inspector can make the canvas much narrower than the app. */
+@container mm-stage (max-width: 799px) {
+  .mm-map-controls .mm-btn-surface:not([aria-pressed]) span { display: none; }
+}
+
+@container mm-stage (max-width: 599px) {
+  .mm-map-telemetry { display: none; }
+  .mm-map-hud-top { justify-content: center; }
+  .mm-map-controls { gap: 3px; }
+  .mm-map-controls .mm-btn { padding: 0 7px; }
+}
+
+@container mm-stage (max-width: 499px) {
+  .mm-map-controls .mm-btn-surface span,
+  .mm-quote-chat-btn span { display: none; }
+}
+
 @container mm-studio (max-width: 979px) {
   .mm-topbar {
     flex-wrap: wrap;
@@ -2279,9 +2327,7 @@ button, input, select, textarea {
 
   .mm-map-telemetry {
     font-size: 11px;
-    min-width: 0;
     flex: 1 1 110px;
-    white-space: nowrap;
   }
 }
 
@@ -2292,12 +2338,9 @@ button, input, select, textarea {
   .mm-topbar-spacer { display: none; }
   .mm-status-pill { padding: 0 5px; }
   .mm-quick-file-actions { padding-left: 0; gap: 0; }
-  .mm-save-btn, .mm-map-controls .mm-btn { padding: 0 7px; }
-  .mm-save-btn svg, .mm-mode-tab svg, .mm-map-telemetry,
-  .mm-map-controls .mm-btn-surface span, .mm-hero-index,
+  .mm-save-btn { padding: 0 7px; }
+  .mm-save-btn svg, .mm-mode-tab svg, .mm-hero-index,
   .mm-hero-tick, .mm-file-meta, .mm-footer-hint { display: none; }
-  .mm-map-controls { gap: 3px; }
-  .mm-map-hud-top { justify-content: center; }
   .mm-toast-stack { left: 8px; right: 8px; bottom: 8px; }
   .mm-welcome-scroll { padding: 16px; }
   .mm-dialog-head, .mm-dialog-body, .mm-backdrop { padding: 12px; }
