@@ -74,6 +74,10 @@ async function rpcCall<T>(
 }
 
 export const api = {
+  exportMap(params: { path: string; format: 'png' | 'pdf'; data: string }): Promise<{ path: string }> {
+    return rpcCall('export', params);
+  },
+
   bootstrap(signal?: AbortSignal): Promise<BootstrapResult> {
     return rpcCall<BootstrapResult>('bootstrap', {}, signal);
   },

@@ -18,22 +18,20 @@
   background: var(--mm-bg-base);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --mm-bg-base: #171a1d;
-    --mm-bg-layer-1: #202428;
-    --mm-bg-layer-2: #292f34;
-    --mm-bg-overlay: rgb(5 10 15 / 60%);
-    --mm-border-l1: #3b424a;
-    --mm-border-l2: #32383d;
-    --mm-brand: #95baff;
-    --mm-fg: #eaece9;
-    --mm-fg-muted: #a4afb9;
-    --mm-err: #ff9990;
-    --mm-ok: #74d6b7;
-    --mm-warn: #ffc472;
-  }
+:root[data-mm-theme="dark"] {
+  color-scheme: dark;
+  --mm-bg-base: #171a1d;
+  --mm-bg-layer-1: #202428;
+  --mm-bg-layer-2: #292f34;
+  --mm-bg-overlay: rgb(5 10 15 / 60%);
+  --mm-border-l1: #3b424a;
+  --mm-border-l2: #32383d;
+  --mm-brand: #95baff;
+  --mm-fg: #eaece9;
+  --mm-fg-muted: #a4afb9;
+  --mm-err: #ff9990;
+  --mm-ok: #74d6b7;
+  --mm-warn: #ffc472;
 }
 
 html, body, #root {
@@ -2197,20 +2195,25 @@ button, input, select, textarea {
 
 /* Keep the toolbar on one row when selection adds the quote action.
    The inspector can make the canvas much narrower than the app. */
-@container mm-stage (max-width: 799px) {
+@container mm-stage (max-width: 879px) {
   .mm-map-controls .mm-btn-surface:not([aria-pressed]) span { display: none; }
 }
 
-@container mm-stage (max-width: 599px) {
+@container mm-stage (max-width: 669px) {
   .mm-map-telemetry { display: none; }
   .mm-map-hud-top { justify-content: center; }
   .mm-map-controls { gap: 3px; }
   .mm-map-controls .mm-btn { padding: 0 7px; }
 }
 
-@container mm-stage (max-width: 499px) {
+@container mm-stage (max-width: 559px) {
   .mm-map-controls .mm-btn-surface span,
   .mm-quote-chat-btn span { display: none; }
+}
+
+@container mm-stage (max-width: 369px) {
+  .mm-map-controls { gap: 1px; padding-inline: 2px; }
+  .mm-map-controls .mm-btn { padding-inline: 4px; }
 }
 
 @container mm-studio (max-width: 979px) {

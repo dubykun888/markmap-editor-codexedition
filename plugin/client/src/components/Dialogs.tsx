@@ -14,7 +14,7 @@ interface ModalFrameProps {
   children: React.ReactNode;
 }
 
-function ModalFrame({
+export function ModalFrame({
   titleId,
   title,
   subtitle,

@@ -12,12 +12,16 @@ export const modes = ['text', 'markdown', 'mindmap']
 export const languages = ['zh', 'en']
 export { samples }
 
+export function pluginDataDirectory() {
+  const data = process.env.PLUGIN_DATA || path.join(homedir(), '.markmap-editor')
+  if (!path.isAbsolute(data)) throw new HostError('FORBIDDEN')
+  return path.resolve(data)
+}
+
 // Installed plugins may be read-only and are replaced on upgrade. Give users
 // editable, persistent examples without overwriting their previous edits.
 async function sampleDirectory() {
-  const data = process.env.PLUGIN_DATA || path.join(homedir(), '.markmap-editor')
-  if (!path.isAbsolute(data)) throw new HostError('FORBIDDEN')
-  const dir = path.join(data, 'samples')
+  const dir = path.join(pluginDataDirectory(), 'samples')
   await mkdir(dir, { recursive: true })
   if (!(await inspect(dir))?.isDirectory()) throw new HostError('FORBIDDEN')
   const assets = path.join(dir, 'assets')

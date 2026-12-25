@@ -36,6 +36,7 @@ import {
   UnsavedDialog,
 } from './Dialogs';
 import { MarkdownPane } from './MarkdownPane';
+import { ExportDialog } from './ExportDialog';
 import { MindmapPane, type MindmapEditor } from './MindmapPane';
 import type { MapView } from '../mapView';
 import { RecoveryNotice } from './RecoveryNotice';
@@ -148,6 +149,7 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
   const visibleCopies = doc ? recoveries.filter((copy) => copy.source === doc.path) : recoveries;
   const [toasts, setToasts] = React.useState<ToastMessage[]>([]);
   const [manualQuote, setManualQuote] = React.useState<string | null>(null);
+  const [exportSvg, setExportSvg] = React.useState<SVGSVGElement | null>(null);
 
   const [fileModal, setFileModal] = React.useState<{ nav: Navigation; root?: string } | null>(null);
   const [pendingLeave, setPendingLeave, leaveRef] = useLiveState<PendingLeave | null>(null);
@@ -272,6 +274,7 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
     setSaveError(null);
     setConflict(null);
     setManualQuote(null);
+    setExportSvg(null);
     if (opened) setRecent(recordRecentFile({ path: opened.path, name: opened.name }));
   }, [endNavigation]);
 
@@ -550,7 +553,7 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
       const key = altMode ? e.code.slice(-1) : e.key.toLowerCase();
 
       // A modal owns its shortcuts, including an in-flight save and continue.
-      if (fileModal || pendingLeave || deleteConfirm || manualQuote) {
+      if (fileModal || pendingLeave || deleteConfirm || manualQuote || exportSvg) {
         if (key === 's') e.preventDefault();
         return;
       }
@@ -608,6 +611,7 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
     pendingLeave,
     deleteConfirm,
     manualQuote,
+    exportSvg,
   ]);
 
   const continueTo = (target: Destination) => {
@@ -818,6 +822,7 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
             key={doc.instance}
             view={mapView}
             autoAlign={autoAlign}
+            onExport={setExportSvg}
             onAutoAlign={(enabled) => {
               setAutoAlign(enabled);
               saveAutoAlign(enabled);
@@ -844,6 +849,11 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
           />
         )}
       </main>
+
+      {exportSvg && doc && (
+        <ExportDialog t={t} svg={exportSvg} path={doc.path} onClose={() => setExportSvg(null)}
+          onDownload={(message) => { setExportSvg(null); pushToast('success', message); }} />
+      )}
 
       {fileModal?.nav.kind === 'open' && (
         <OpenFileModal

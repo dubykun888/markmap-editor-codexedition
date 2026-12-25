@@ -15,6 +15,19 @@ let sequence = 0;
 let connection: Promise<Launch> | undefined;
 let stopImages: (() => void) | undefined;
 const pending = new Map<number | 'launch', Reply>();
+let hostTheme: 'dark' | 'light' | undefined;
+
+// Codex can have a different appearance from the OS or embedded browser.
+export function syncTheme(): void {
+  document.documentElement.dataset.mmTheme = hostTheme ??
+    (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+}
+
+function readTheme(value: unknown) {
+  if (value !== 'light' && value !== 'dark') return;
+  hostTheme = value;
+  syncTheme();
+}
 
 function post(message: object) {
   // The first handshake and sandboxed hosts with an opaque origin require '*'.
@@ -33,6 +46,8 @@ function receive(event: MessageEvent) {
       origin ??= event.origin;
       pending.get(data.id)!(data.result);
     }
+  } else if (data.method === 'ui/notifications/host-context-changed') {
+    readTheme(data.params?.theme);
   } else if (data.method === 'ui/notifications/tool-result') {
     pending.get('launch')?.(data.params);
   } else if (data.method === 'ui/notifications/tool-cancelled') {
@@ -50,6 +65,7 @@ function disconnect() {
   connection = undefined;
   origin = undefined;
   draftSupported = false;
+  hostTheme = undefined;
   window.removeEventListener('message', receive);
   stopImages?.();
   for (const reply of pending.values()) reply(undefined, new Error('MCP App disconnected'));
@@ -88,6 +104,7 @@ async function initialize(): Promise<Launch> {
     appInfo: { name: 'Markmap Editor', version },
     appCapabilities: {},
   });
+  readTheme(host.hostContext?.theme);
   const capability = host.hostCapabilities?.experimental?.['openai/message'];
   let tool = await request('ui/notifications/initialized', {});
   let launch = tool?._meta?.markmap;

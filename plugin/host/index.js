@@ -20,7 +20,7 @@ const html = `<!doctype html>
 
 const pagePolicy = [
   "default-src 'none'", "script-src 'self'", "style-src 'unsafe-inline'",
-  "connect-src 'self'", "img-src 'self' http: https:", "frame-ancestors 'none'",
+  "connect-src 'self'", "img-src 'self' http: https: data:", "frame-ancestors 'none'",
   "base-uri 'none'", "form-action 'none'",
 ].join('; ')
 

@@ -1,10 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import { defaultLanguage, readLaunchUrl } from './browser';
-import { connectApp, isApp, observeImages } from './bridge';
+import { connectApp, isApp, observeImages, syncTheme } from './bridge';
 import { MarkmapPage } from './components/MarkmapPage';
 import { createTranslator } from './locale';
 import styles from './styles.css';
 
+syncTheme();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme);
 const style = document.createElement('style');
 style.textContent = styles;
 document.head.append(style);

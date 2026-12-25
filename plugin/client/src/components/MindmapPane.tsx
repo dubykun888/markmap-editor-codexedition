@@ -31,6 +31,7 @@ import {
   IconArrowDown,
   IconArrowUp,
   IconDemote,
+  IconExport,
   IconFit,
   IconMindmap,
   IconPromote,
@@ -52,6 +53,7 @@ interface MindmapPaneProps {
   view: MapView;
   autoAlign: boolean;
   onAutoAlign: (enabled: boolean) => void;
+  onExport: (svg: SVGSVGElement) => void;
   t: TranslateFn;
   draft: string;
   /** Host absolute path of the open document; local images resolve beside it. */
@@ -129,22 +131,9 @@ function countDescendants(node: OutlineNode): number {
   return count;
 }
 
-function resolveBranchPalette(hostEl: HTMLElement | null): string[] {
-  const cs = hostEl ? window.getComputedStyle(hostEl) : window.getComputedStyle(document.documentElement);
-  const readVar = (name: string, fallback: string) => {
-    const val = cs.getPropertyValue(name).trim();
-    return val || fallback;
-  };
-  const brand = readVar('--mm-brand', '#4D6CFA');
-  const success = readVar('--mm-ok', '#2D7A6E');
-  const warn = readVar('--mm-warn', '#C9823B');
-  const secondary = readVar('--mm-fg-muted', '#6B7280');
-  const error = readVar('--mm-err', '#C85A53');
-  return [brand, success, warn, '#5D6D8E', error, secondary];
-}
-
-function mapTheme(host: HTMLElement | null): Pick<IMarkmapOptions, 'color' | 'duration'> {
-  const palette = resolveBranchPalette(host);
+function mapTheme(): Pick<IMarkmapOptions, 'color' | 'duration'> {
+  // Resolve colors in CSS so a detached export can use its own theme.
+  const palette = ['var(--mm-brand)', 'var(--mm-ok)', 'var(--mm-warn)', '#5D6D8E', 'var(--mm-err)', 'var(--mm-fg-muted)'];
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   return {
     duration: reducedMotion ? 0 : 260,
@@ -168,6 +157,7 @@ export function MindmapPane({
   view,
   autoAlign,
   onAutoAlign,
+  onExport,
   t,
   draft,
   documentPath,
@@ -195,7 +185,6 @@ export function MindmapPane({
   const [inspectorOpen, setInspectorOpen] = React.useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 980 : true
   );
-  const [themeTick, setThemeTick] = React.useState(0);
   const [failure, setFailure] = React.useState<{ outline: OutlineAnalysis; phase: FailurePhase } | null>(null);
   const error = failure?.outline === outline ? failure.phase : null;
   const hasError = !!error;
@@ -279,22 +268,6 @@ export function MindmapPane({
     }
   }, [selectedNode?.id, selectedNode?.rawLabel, inspectorOpen, titleDraft]);
 
-  // Refresh the SVG palette when the system theme changes.
-  React.useEffect(() => {
-    if (typeof document === 'undefined') return;
-    let rafId = 0;
-    const trigger = () => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => setThemeTick((n) => n + 1));
-    };
-    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
-    mq?.addEventListener?.('change', trigger);
-    return () => {
-      cancelAnimationFrame(rafId);
-      mq?.removeEventListener?.('change', trigger);
-    };
-  }, []);
-
   // Destroy a failed renderer. setData(null) would redraw its previous tree.
   React.useLayoutEffect(() => {
     const svg = svgRef.current;
@@ -302,7 +275,7 @@ export function MindmapPane({
     let mm: Markmap;
     try {
       mm = Markmap.create(svg, {
-        ...mapTheme(hostRef.current),
+        ...mapTheme(),
         autoFit: false,
         embedGlobalCSS: false,
         fitRatio: 0.9,
@@ -393,7 +366,6 @@ export function MindmapPane({
     let current = true;
     const repaint = async () => {
       try {
-        mm.setOptions(mapTheme(hostRef.current));
         await mm.renderData();
       } catch {
         if (current && mmRef.current === mm && rendered.current === frame) showFailure('render');
@@ -401,7 +373,7 @@ export function MindmapPane({
     };
     void repaint();
     return () => { current = false; };
-  }, [themeTick, autoAlign]);
+  }, [autoAlign]);
 
   // Transform & render data whenever draft changes (never feeds back to state)
   React.useEffect(() => {
@@ -431,7 +403,7 @@ export function MindmapPane({
         // can make the rest of a large tree animate out and back in.
         await mm.setData(sanitized, previous ? { duration: 0 } : undefined);
         if (!current || mmRef.current !== mm) return;
-        if (previous) mm.setOptions(mapTheme(hostRef.current));
+        if (previous) mm.setOptions(mapTheme());
         if (!view.transform && hostRef.current) {
           stopFit = fitOnOpen(mm, svg, hostRef.current);
         }
@@ -462,7 +434,7 @@ export function MindmapPane({
     applyHighlight();
     const timer = window.setTimeout(applyHighlight, 320);
     return () => window.clearTimeout(timer);
-  }, [selectedNode?.id, selectedNode?.line, draft, themeTick, autoAlign]);
+  }, [selectedNode?.id, selectedNode?.line, draft, autoAlign]);
 
   const handleFit = () => {
     mmRef.current?.fit().catch(() => {});
@@ -836,6 +808,18 @@ export function MindmapPane({
             >
               <IconAlignColumns size={15} />
               <span>{t('map.align')}</span>
+            </button>
+            <button
+              type="button"
+              className="mm-btn mm-btn-surface mm-btn-sm"
+              disabled={isEmpty}
+              aria-label={t('export.button')}
+              title={t('export.button')}
+              aria-haspopup="dialog"
+              onClick={() => { if (svgRef.current) onExport(svgRef.current); }}
+            >
+              <IconExport size={15} />
+              <span>{t('export.button')}</span>
             </button>
             {selectedNode && (
               <button

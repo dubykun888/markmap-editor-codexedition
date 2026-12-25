@@ -36,7 +36,7 @@ try {
   await page.exposeFunction('respond', async ({ method, params }) => {
     if (method === 'ui/initialize') return {
       protocolVersion: '2026-01-26', hostInfo: { name: 'Markmap test', version: '1' },
-      hostContext: {}, hostCapabilities: { experimental: { 'openai/message': {}, 'openai/resource': {} } }
+      hostContext: { theme: 'light' }, hostCapabilities: { experimental: { 'openai/message': {}, 'openai/resource': {} } }
     }
     if (method === 'tools/call') {
       return mcp.call(params.name, params.arguments, { 'openai/resource': { path: file } })
@@ -66,11 +66,48 @@ try {
   }, { html: app.text, launch })
   const frame = page.frameLocator('iframe')
   const images = frame.locator('.mm-markmap-svg img')
-  await images.nth(2).waitFor()
+  await frame.locator('.mm-markmap-svg img[src^="blob:"]').nth(2).waitFor()
   assert.ok(await images.evaluateAll(list => Promise.all(list.map(async img => {
     await img.decode()
     return img.src.startsWith('blob:') && img.naturalWidth > 0
   })).then(results => results.every(Boolean))))
+  // The host's preference takes precedence over the dark OS. No allow-downloads
+  // permission is needed to save an export through the app-only transport.
+  const exportFile = async (format, theme = 'auto') => {
+    await frame.getByRole('button', { name: '导出', exact: true }).click()
+    const dialog = frame.getByRole('dialog')
+    assert.equal(await dialog.locator('#mm-export-theme').inputValue(), 'auto')
+    await dialog.locator('#mm-export-format').selectOption(format)
+    await dialog.locator('#mm-export-theme').selectOption(theme)
+    await dialog.getByRole('button', { name: '确认导出' }).click()
+    const result = dialog.locator('textarea[readonly], [role=alert]')
+    await result.waitFor()
+    assert.equal(await result.getAttribute('role'), null, await result.textContent())
+    const saved = await result.inputValue()
+    assert.equal(dirname(saved), join(dir, 'data', 'exports'))
+    assert.ok(saved.endsWith('.' + format))
+    assert.equal(await dialog.locator('[role=status]').count(), 0, 'Local images should be embedded')
+    await dialog.locator('.mm-dialog-footer .mm-btn-primary').click()
+    return readFile(saved)
+  }
+  const background = bytes => page.evaluate(async data => {
+    const response = new Blob([Uint8Array.from(atob(data), char => char.charCodeAt(0))], { type: 'image/png' })
+    const image = await createImageBitmap(response)
+    const ctx = new OffscreenCanvas(1, 1).getContext('2d')
+    ctx.drawImage(image, 0, 0)
+    return [...ctx.getImageData(0, 0, 1, 1).data]
+  }, bytes.toString('base64'))
+  const light = await exportFile('png')
+  assert.deepEqual(await background(light), [247, 247, 243, 255])
+  await page.evaluate(() => document.querySelector('iframe').contentWindow.postMessage({
+    jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { theme: 'dark' }
+  }, '*'))
+  await frame.locator('html[data-mm-theme="dark"]').waitFor()
+  const dark = await exportFile('png')
+  assert.deepEqual(await background(dark), [23, 26, 29, 255])
+  const pdf = await exportFile('pdf', 'light')
+  assert.equal(pdf.toString('ascii', 0, 5), '%PDF-')
+  assert.equal(await frame.locator('html').getAttribute('data-mm-theme'), 'dark')
   const select = () => frame.locator('g.markmap-node foreignObject').filter({ hasText: '写法备忘' }).click()
   await select()
   await frame.locator('.mm-quote-chat-btn').click()
@@ -90,7 +127,7 @@ try {
   await frame.locator('.mm-status-pill.is-saved').waitFor()
   assert.match(await readFile(file, 'utf8'), /## 图片与路径/)
   assert.deepEqual(errors, [])
-  console.log('MCP Apps smoke passed: file binding, local images, draft-only quote, rename and save.')
+  console.log('MCP Apps smoke passed: file binding, local images, host themes, PNG/PDF, draft-only quote, rename and save.')
 } finally {
   await browser?.close()
   mcp.close()

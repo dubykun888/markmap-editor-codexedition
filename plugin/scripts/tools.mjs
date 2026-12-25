@@ -5,6 +5,7 @@ import { HostError, asHostError } from '../host/errors.js'
 import { readImage } from '../host/files.js'
 import { pathKey } from '../host/paths.js'
 import { dispatch } from '../host/server.js'
+import { exportMap } from './export.mjs'
 import { workspace, languages, modes, samples } from './workspace.mjs'
 
 export const editor = {
@@ -16,7 +17,7 @@ export const editor = {
     ui: {
       prefersBorder: false,
       permissions: { clipboardWrite: {} },
-      csp: { resourceDomains: ['https:', 'http:', 'blob:'], connectDomains: [] }
+      csp: { resourceDomains: ['https:', 'http:', 'blob:', 'data:'], connectDomains: [] }
     }
   }
 }
@@ -71,7 +72,7 @@ export const tools = [
     name: 'markmap_rpc', title: 'Markmap document operations',
     description: 'Local file operations for an existing editor session.',
     inputSchema: schema({
-      session: string, method: { type: 'string', enum: ['bootstrap', 'open', 'list', 'stat', 'save', 'create', 'image'] },
+      session: string, method: { type: 'string', enum: ['bootstrap', 'open', 'list', 'stat', 'save', 'create', 'image', 'export'] },
       params: { type: 'object' }
     }, ['session', 'method', 'params']),
     _meta: appOnly
@@ -90,11 +91,14 @@ function launch(markmap) {
 async function appRequest(scoped, method, params) {
   if (!scoped) throw new HostError('FORBIDDEN')
   const { roots, grantedFile } = scoped
+  if (method !== 'export' && Buffer.byteLength(JSON.stringify({ method, params })) > 2_000_000) {
+    throw new HostError('TOO_LARGE')
+  }
   if (method === 'image') {
     const { mimeType, bytes } = await readImage(roots, params?.path)
     return { mimeType, data: bytes.toString('base64') }
   }
-  if (Buffer.byteLength(JSON.stringify({ method, params })) > 2_000_000) throw new HostError('TOO_LARGE')
+  let allowed = roots
   // A file handler grants one document. Do not turn an opaque host URI
   // into permission to enumerate or edit neighboring documents.
   if (grantedFile && method !== 'bootstrap') {
@@ -106,10 +110,11 @@ async function appRequest(scoped, method, params) {
       return { root: project.path, files, truncated: false }
     }
     if (typeof params?.path !== 'string' || pathKey(grantedFile) !== pathKey(params.path)) {
-      return dispatch({ method, params }, roots.filter(r => r.kind === 'samples'))
+      allowed = roots.filter(r => r.kind === 'samples')
     }
   }
-  return dispatch({ method, params }, roots)
+  if (method === 'export') return exportMap(allowed, params)
+  return dispatch({ method, params }, allowed)
 }
 
 export function createTools() {
