@@ -73,13 +73,17 @@ try {
   })).then(results => results.every(Boolean))))
   // The host's preference takes precedence over the dark OS. No allow-downloads
   // permission is needed to save an export through the app-only transport.
+  // The file viewer has no explicit language parameter. An opaque frame
+  // may inherit a different navigator.language from its parent on Windows.
+  const lang = await frame.locator('html').getAttribute('lang')
+  assert.ok(lang === 'zh' || lang === 'en')
   const exportFile = async (format, theme = 'auto') => {
-    await frame.getByRole('button', { name: '导出', exact: true }).click()
+    await frame.getByRole('button', { name: lang === 'zh' ? '导出' : 'Export', exact: true }).click()
     const dialog = frame.getByRole('dialog')
     assert.equal(await dialog.locator('#mm-export-theme').inputValue(), 'auto')
     await dialog.locator('#mm-export-format').selectOption(format)
     await dialog.locator('#mm-export-theme').selectOption(theme)
-    await dialog.getByRole('button', { name: '确认导出' }).click()
+    await dialog.getByRole('button', { name: lang === 'zh' ? '确认导出' : 'Confirm export', exact: true }).click()
     const result = dialog.locator('textarea[readonly], [role=alert]')
     await result.waitFor()
     assert.equal(await result.getAttribute('role'), null, await result.textContent())
