@@ -5,14 +5,16 @@ import { exportMap, type ExportFormat, type ExportTheme } from '../exportMap';
 import type { TranslateFn } from '../types';
 import { ModalFrame } from './Dialogs';
 
-export function ExportDialog({ t, svg, path, onClose, onDownload }: {
+export function ExportDialog({ t, svg, path, lastFormat, onExported, onClose, onDownload }: {
   t: TranslateFn;
   svg: SVGSVGElement;
   path: string;
+  lastFormat: ExportFormat;
+  onExported: (format: ExportFormat) => void;
   onClose: () => void;
   onDownload: (message: string) => void;
 }) {
-  const [format, setFormat] = React.useState<ExportFormat>('png');
+  const [format, setFormat] = React.useState(lastFormat);
   const [theme, setTheme] = React.useState<ExportTheme>('auto');
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -27,7 +29,11 @@ export function ExportDialog({ t, svg, path, onClose, onDownload }: {
     setError('');
     try {
       const result = await exportMap(svg, path, format, theme);
-      const note = result.omitted ? t('export.omitted', { count: result.omitted }) : '';
+      onExported(format);
+      const note = [
+        result.omitted && t('export.omitted', { count: result.omitted }),
+        result.missing && t('export.missing', { count: result.missing }),
+      ].filter(Boolean).join(' ');
       if (result.path) {
         setSaved(result.path);
         setWarning(note);
@@ -78,6 +84,7 @@ export function ExportDialog({ t, svg, path, onClose, onDownload }: {
               <option value="pdf">{t('export.pdf')}</option>
             </select>
           </label>
+          {format === 'pdf' && <p className="mm-dialog-subtitle">{t('export.pdfHint')}</p>}
           <label className="mm-form-group">
             <span className="mm-field-label">{t('export.theme')}</span>
             <select id="mm-export-theme" className="mm-input" value={theme} disabled={busy}

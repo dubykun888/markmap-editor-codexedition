@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "markmap-editor",
-  "version": "1.6.0",
-  "description": "Edit local Markdown as a navigable mind map, a live preview, or plain text. Quote a branch into a Codex draft.",
+  "version": "1.7.0",
+  "description": "Edit Markdown as a mind map, live preview or plain text. Find topics, quote a branch into a Codex draft and export PNG or a searchable vector PDF.",
   "author": { "name": "dubykun888" },
   "homepage": "https://github.com/dubykun888/markmap-editor-codexedition",
   "repository": "https://github.com/dubykun888/markmap-editor-codexedition",
@@ -14,7 +14,7 @@
       "interface": {
         "displayName": "Markmap Editor",
         "shortDescription": "在 Codex 里用脑图、Markdown 和纯文本编辑同一份本地文档",
-        "longDescription": "在对话旁整理思路，调整主题层级，预览本地图片，引用选中的分支。可按明暗配色将脑图导出为 PNG 或 PDF。保存时检查磁盘冲突。需要本机安装 Node.js 22.13 或更高版本。",
+        "longDescription": "在对话旁连续录入和查找主题，调整层级，预览图片，引用选中的分支。可按明暗配色导出 PNG 或带书签的矢量 PDF，支持搜索和复制文字。保存时检查磁盘冲突。需要本机安装 Node.js 22.13 或更高版本。",
         "developerName": "dubykun888",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],

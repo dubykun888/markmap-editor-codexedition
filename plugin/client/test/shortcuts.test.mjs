@@ -241,3 +241,84 @@ test('the inspector renders the compact keyboard-shortcut note', async t => {
   assert.ok(JSON.stringify(note.children).includes('map.shortcutsNav'));
   assert.ok(JSON.stringify(note.children).includes('map.shortcutsEdit'));
 });
+
+test('Space toggles the selected task and preserves its children and title', async t => {
+  const source = '# Tasks\n\n- [ ] 提交草稿\n  - 小标题\n- [x] 其他任务';
+  const ui = await mount(t, file(A, source), 'mindmap');
+  ui.find('提交草稿').onClick();
+  const composing = pressStage(ui, ' ', { composing: true });
+  assert.equal(composing.defaultPrevented, false);
+  assert.equal(pressStage(ui, ' ').defaultPrevented, true);
+  assert.equal(ui.find('MindmapPane').draft, source.replace('[ ]', '[x]'));
+  assert.equal(ui.find('mm-node-title-input').value, '提交草稿');
+  ui.shortcut('z');
+  assert.equal(ui.find('MindmapPane').draft, source);
+});
+
+test('continue from the title field with one undo step, including IME and Cmd+Shift+Enter', async t => {
+  const source = '# 计划\n\n## 需求\n\n## 复盘';
+  const ui = await mount(t, file(A, source), 'mindmap');
+  ui.find('需求').onClick();
+  const title = () => ui.find('mm-node-title-input');
+  const enter = options => title().onKeyDown({
+    key: 'Enter', nativeEvent: {}, preventDefault() {}, stopPropagation() {}, ...options,
+  });
+  const target = { value: '需求评审' };
+  title().onCompositionStart();
+  title().onChange({ target });
+  enter({ ctrlKey: true, nativeEvent: { isComposing: true } });
+  assert.equal(ui.find('MindmapPane').draft, source);
+  title().onCompositionEnd({ currentTarget: target });
+  enter({ ctrlKey: true });
+  const second = ui.find('MindmapPane').draft;
+  assert.match(second, /## 需求评审\n+## map\.newSiblingDefault\n+## 复盘/);
+  assert.equal(title().value, 'map.newSiblingDefault');
+  title().onChange({ target: { value: '开发' } });
+  enter({ metaKey: true, shiftKey: true });
+  assert.match(ui.find('MindmapPane').draft, /## 开发\n+### map\.newChildDefault\n+## 复盘/);
+  assert.equal(title().value, 'map.newChildDefault');
+  ui.shortcut('z');
+  assert.equal(ui.find('MindmapPane').draft, second);
+  ui.shortcut('z');
+  assert.equal(ui.find('MindmapPane').draft, source);
+});
+
+test('invalid titles survive continuation and search without modifying the draft', async t => {
+  const source = '# Root\n\n- Name';
+  const ui = await mount(t, file(A, source), 'mindmap');
+  ui.find('Name').onClick();
+  const input = () => ui.find('mm-node-title-input');
+  input().onChange({ target: { value: '---' } });
+  input().onKeyDown({ key: 'Enter', ctrlKey: true, nativeEvent: {}, preventDefault() {}, stopPropagation() {} });
+  ui.shortcut('f');
+  assert.equal(ui.find('mm-map-query'), undefined);
+  assert.equal(input().value, '---');
+  assert.equal(ui.find('MindmapPane').draft, source);
+});
+
+test('find wraps in either direction and operates on labels without changing Markdown', async t => {
+  const source = '# Plan\n## Project A\n## Other\n## PROJECT B';
+  const ui = await mount(t, file(A, source), 'mindmap');
+  ui.shortcut('f');
+  const search = () => ui.find('mm-map-query');
+  const type = (value, isComposing = false) => search().onChange({ target: { value }, nativeEvent: { isComposing } });
+  type('project', true);
+  assert.equal(ui.find('map.nextMatch').disabled, true);
+  type('project');
+  const next = () => ui.find('map.nextMatch').onClick();
+  const title = () => ui.find('mm-node-title-input').value;
+  next();
+  assert.equal(title(), 'Project A');
+  ui.find('map.previousMatch').onClick();
+  assert.equal(title(), 'PROJECT B');
+  next();
+  assert.equal(title(), 'Project A');
+  type('no such label');
+  assert.equal(ui.find('map.previousMatch').disabled, true);
+  assert.equal(ui.find('MindmapPane').draft, source);
+  assert.equal(ui.top().canUndo, false);
+  assert.equal(ui.top().isDirty, false);
+  const plain = await mount(t, file(A, source), 'text');
+  plain.shortcut('f');
+  assert.equal(plain.find('mm-map-query'), undefined);
+});

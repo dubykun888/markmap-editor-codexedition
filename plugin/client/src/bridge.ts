@@ -14,6 +14,10 @@ let draftSupported = false;
 let sequence = 0;
 let connection: Promise<Launch> | undefined;
 let stopImages: (() => void) | undefined;
+// Retain a reference to the existing Blob while the image is displayed.
+// This lets PDF export reuse local SVG sources without another MCP call.
+const localImages = new WeakMap<HTMLImageElement, { source: string; blob: Blob }>();
+export const localImage = (img: HTMLImageElement) => localImages.get(img);
 const pending = new Map<number | 'launch', Reply>();
 let hostTheme: 'dark' | 'light' | undefined;
 
@@ -168,6 +172,7 @@ export function observeImages(): void {
     const item = images.get(img)!;
     item.controller.abort();
     if (item.src.startsWith('blob:')) URL.revokeObjectURL(item.src);
+    localImages.delete(img);
     images.delete(img);
   }
   async function load(img: HTMLImageElement) {
@@ -184,7 +189,9 @@ export function observeImages(): void {
       const binary = atob(result.data);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
-      item.src = URL.createObjectURL(new Blob([bytes], { type: result.mimeType }));
+      const blob = new Blob([bytes], { type: result.mimeType });
+      localImages.set(img, { source: src, blob });
+      item.src = URL.createObjectURL(blob);
       img.src = item.src;
     } catch {
       // Preserve the image's alt text when the session cannot read the file.

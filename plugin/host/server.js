@@ -23,6 +23,11 @@ async function execute(payload, roots) {
     case 'bootstrap':
       validateObject(params, [])
       return { roots, limits: { maxFileBytes, maxBodyBytes } }
+    case 'pdfFont': {
+      validateObject(params, ['characters'])
+      const { pdfFont } = await import('./pdf-font.js')
+      return pdfFont(params.characters)
+    }
     case 'list':
       validateObject(params, ['root'])
       return listFiles(exactRoot(roots, params.root))

@@ -37,6 +37,7 @@ import {
 } from './Dialogs';
 import { MarkdownPane } from './MarkdownPane';
 import { ExportDialog } from './ExportDialog';
+import type { ExportFormat } from '../exportMap';
 import { MindmapPane, type MindmapEditor } from './MindmapPane';
 import type { MapView } from '../mapView';
 import { RecoveryNotice } from './RecoveryNotice';
@@ -150,6 +151,7 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
   const [toasts, setToasts] = React.useState<ToastMessage[]>([]);
   const [manualQuote, setManualQuote] = React.useState<string | null>(null);
   const [exportSvg, setExportSvg] = React.useState<SVGSVGElement | null>(null);
+  const [lastFormat, setLastFormat] = React.useState<ExportFormat>('png');
 
   const [fileModal, setFileModal] = React.useState<{ nav: Navigation; root?: string } | null>(null);
   const [pendingLeave, setPendingLeave, leaveRef] = useLiveState<PendingLeave | null>(null);
@@ -567,6 +569,17 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
       }
 
       if (docRef.current) {
+        if (key === 'f' && !e.shiftKey && editorRef.current) {
+          e.preventDefault();
+          editorRef.current.openSearch();
+          return;
+        }
+        if (key === 'e' && e.shiftKey && editorRef.current) {
+          e.preventDefault();
+          editorRef.current.openExport();
+          return;
+        }
+        if ((key === 'z' || key === 'y') && (e.target as HTMLElement)?.id === 'mm-map-query') return;
         if (key === '1') {
           e.preventDefault();
           handleModeChange('text');
@@ -851,7 +864,8 @@ export function MarkmapPage({ t, initialFile, initialMode }: MarkmapPageProps) {
       </main>
 
       {exportSvg && doc && (
-        <ExportDialog t={t} svg={exportSvg} path={doc.path} onClose={() => setExportSvg(null)}
+        <ExportDialog t={t} svg={exportSvg} path={doc.path} lastFormat={lastFormat}
+          onExported={setLastFormat} onClose={() => setExportSvg(null)}
           onDownload={(message) => { setExportSvg(null); pushToast('success', message); }} />
       )}
 

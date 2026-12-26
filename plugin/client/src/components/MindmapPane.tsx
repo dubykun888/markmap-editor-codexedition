@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { IPureNode } from 'markmap-common';
+import type { INode, IPureNode } from 'markmap-common';
 import { Transformer, builtInPlugins } from 'markmap-lib';
 import { Markmap, type IMarkmapOptions } from 'markmap-view';
 import DOMPurify from 'dompurify';
@@ -30,12 +30,14 @@ import {
   IconAlignColumns,
   IconArrowDown,
   IconArrowUp,
+  IconClose,
   IconDemote,
   IconExport,
   IconFit,
   IconMindmap,
   IconPromote,
   IconQuoteToChat,
+  IconSearch,
   IconSidebarRight,
   IconTrash,
   IconZoomIn,
@@ -45,6 +47,8 @@ import type { TranslateFn } from '../types';
 
 export interface MindmapEditor {
   commitTitle: () => boolean;
+  openSearch: () => void;
+  openExport: () => void;
   selectNode: (id: string | null) => void;
   canDelete: (node: OutlineNode) => boolean;
 }
@@ -96,6 +100,7 @@ function prepareNodeTree(
   // A list container shares the first item's line. A synthetic root may
   // carry the frontmatter title without corresponding to any source row.
   const tag = node.payload?.tag;
+  let task: OutlineNode['task'] = null;
   // A standalone Markdown image is rendered by Markmap as a synthetic `img`
   // child, not as an editable Core node. It belongs to its parent heading's
   // span; ignoring it here keeps that parent's add/sibling/promote commands
@@ -107,6 +112,7 @@ function prepareNodeTree(
     } else {
       const candidate = index.outline.byLine[line];
       const matches = candidate && tag === (candidate.kind === 'list' ? 'li' : 'h' + candidate.level);
+      if (matches && candidate.kind === 'list') task = candidate.task;
       index.byLine.set(line, matches && !index.byLine.has(line) ? candidate : null);
     }
   }
@@ -118,7 +124,8 @@ function prepareNodeTree(
     : '';
   return {
     ...node,
-    content: cleanContent,
+    // Only mark the leading checkbox created by Markmap's checkbox plugin.
+    content: task ? cleanContent.replace(/^<svg\b/, `<svg class="mm-task-icon" role="checkbox" aria-checked="${task === 'done'}"`) : cleanContent,
     children: node.children?.map((child) => prepareNodeTree(child, index, resolveImage, false)) ?? [],
   };
 }
@@ -146,11 +153,27 @@ function mapTheme(): Pick<IMarkmapOptions, 'color' | 'duration'> {
 
 type FailurePhase = 'transform' | 'render';
 
+function topicLine(payload: IPureNode['payload']) {
+  return payload?.tag === 'ul' || payload?.tag === 'ol' || payload?.tag === 'img' ? null : startLine(payload);
+}
+
 function extractStartLine(nodeEl: Element | null): number | null {
   if (!nodeEl) return null;
   const bound = (nodeEl as any).__data__;
   const payload = bound?.data?.payload ?? bound?.payload;
-  return payload?.tag === 'ul' || payload?.tag === 'ol' ? null : startLine(payload);
+  return topicLine(payload);
+}
+
+// A folded topic is absent from the SVG. Find it in the live Markmap tree
+// and reveal only its own ancestors, leaving other folds intact.
+function findTopic(root: INode, line: number, ancestors: INode[]): INode | undefined {
+  if (topicLine(root.payload) === line) return root;
+  ancestors.push(root);
+  for (const child of root.children) {
+    const found = findTopic(child, line, ancestors);
+    if (found) return found;
+  }
+  ancestors.pop();
 }
 
 export function MindmapPane({
@@ -175,9 +198,14 @@ export function MindmapPane({
   const svgRef = React.useRef<SVGSVGElement | null>(null);
   const mmRef = React.useRef<Markmap | null>(null);
   const titleInputRef = React.useRef<HTMLInputElement | null>(null);
+  const findInput = React.useRef<HTMLInputElement | null>(null);
+  const findTimer = React.useRef<number | undefined>(undefined);
+  const navigation = React.useRef(0);
   const rendered = React.useRef<RenderIndex | null>(null);
 
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [query, setQuery] = React.useState('');
   const [titleDraft, setTitleDraft] = React.useState<string | null>(null);
   const pendingTitle = React.useRef<string | null>(null);
   const composing = React.useRef(false);
@@ -191,6 +219,7 @@ export function MindmapPane({
   const pendingFocusInputRef = React.useRef(false);
   const pendingFocusEndRef = React.useRef(false);
   const pointerDownPosRef = React.useRef<{ x: number; y: number } | null>(null);
+  const toggleTaskRef = React.useRef<(node: OutlineNode) => void>(() => {});
 
   const transformer = React.useMemo(() => createOfflineTransformer(), []);
 
@@ -210,6 +239,7 @@ export function MindmapPane({
 
   React.useEffect(() => () => {
     if (refocusFrame.current !== null) cancelAnimationFrame(refocusFrame.current);
+    window.clearTimeout(findTimer.current);
   }, []);
 
   // Measure the actual map stage before keeping the inspector beside a narrow canvas.
@@ -224,6 +254,24 @@ export function MindmapPane({
     () => (selectedId ? outline.nodes.find((n) => n.id === selectedId) ?? null : null),
     [outline.nodes, selectedId]
   );
+
+  const matches = React.useMemo(() => {
+    const term = searchOpen && query.trim().toLowerCase();
+    return term ? outline.nodes.filter(node => node.label.toLowerCase().includes(term)) : [];
+  }, [searchOpen, query, outline.nodes]);
+  const matchedLines = React.useMemo(() => new Set(matches.map(node => node.line)), [matches]);
+  const matchIndex = matches.findIndex(node => node.id === selectedId);
+
+  React.useEffect(() => {
+    if (!selectedNode || !inspectorOpen) return;
+    const row = hostRef.current?.querySelector<HTMLElement>('.mm-outline-item.is-selected');
+    const list = row?.parentElement;
+    if (!row || !list) return;
+    // Never scroll the whole app or move the drawing while editing.
+    const item = row.getBoundingClientRect(), box = list.getBoundingClientRect();
+    if (item.top < box.top) list.scrollTop += item.top - box.top;
+    else if (item.bottom > box.bottom) list.scrollTop += item.bottom - box.bottom;
+  }, [selectedNode, inspectorOpen]);
 
   // Clear selection if node disappeared
   React.useEffect(() => {
@@ -315,6 +363,11 @@ export function MindmapPane({
 
       const line = extractStartLine(target.closest('g.markmap-node'));
       const matched = line === null ? null : rendered.current?.byLine.get(line);
+      if (matched?.task && target.closest('.markmap-foreign svg.mm-task-icon')) {
+        if (e.detail < 2) toggleTaskRef.current(matched);
+        requestAnimationFrame(focusStage);
+        return;
+      }
       setSelectedId(matched?.id ?? null);
       requestAnimationFrame(focusStage);
     };
@@ -324,7 +377,7 @@ export function MindmapPane({
     const onDoubleClick = (e: MouseEvent) => {
       if (pendingTitle.current !== null) return;
       const target = e.target as Element | null;
-      if (!target || target.tagName.toLowerCase() === 'circle') return;
+      if (!target || target.tagName.toLowerCase() === 'circle' || target.closest('svg.mm-task-icon')) return;
       const line = extractStartLine(target.closest('g.markmap-node'));
       const matched = line === null ? null : rendered.current?.byLine.get(line);
       if (!matched) return;
@@ -419,22 +472,26 @@ export function MindmapPane({
     };
   }, [documentPath, draft, outline, transformer, hasError, view]);
 
-  // Sync visual selection highlight on rendered SVG nodes
+  // D3 can replace a node's class after a fold or delayed image decode.
   React.useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
-    const applyHighlight = () => {
+    const observer = new MutationObserver(applyHighlight);
+    function applyHighlight() {
+      if (!svg) return;
+      observer.disconnect();
       const targetLine = selectedNode ? selectedNode.line : -1;
       const groups = svg.querySelectorAll('g.markmap-node');
       groups.forEach((g) => {
         const start = extractStartLine(g);
         g.classList.toggle('mm-node-selected', targetLine >= 0 && start === targetLine);
+        g.classList.toggle('mm-node-match', start !== null && matchedLines.has(start));
       });
-    };
+      observer.observe(svg, { subtree: true, childList: true, attributeFilter: ['class'] });
+    }
     applyHighlight();
-    const timer = window.setTimeout(applyHighlight, 320);
-    return () => window.clearTimeout(timer);
-  }, [selectedNode?.id, selectedNode?.line, draft, autoAlign]);
+    return () => observer.disconnect();
+  }, [selectedNode?.line, draft, matchedLines, hasError]);
 
   const handleFit = () => {
     mmRef.current?.fit().catch(() => {});
@@ -442,12 +499,6 @@ export function MindmapPane({
 
   const handleZoom = (factor: number) => {
     mmRef.current?.rescale(factor).catch(() => {});
-  };
-
-  const handleReset = () => {
-    const mm = mmRef.current;
-    if (!mm) return;
-    mm.fit().catch(() => {});
   };
 
   const commitCommand = (result: EditResult, focusTitle = false) => {
@@ -529,11 +580,44 @@ export function MindmapPane({
     return false;
   };
 
+  const openSearch = () => {
+    if (hasError || !outline.nodes.length || !commitRename()) return;
+    setSearchOpen(true);
+    requestAnimationFrame(() => {
+      findInput.current?.focus({ preventScroll: true });
+      findInput.current?.select();
+    });
+  };
+
+  const openExport = () => {
+    if (svgRef.current && !hasError && outline.nodes.length && commitRename()) onExport(svgRef.current);
+  };
+
   React.useImperativeHandle(editorRef, () => ({
     commitTitle: commitRename,
     selectNode: setSelectedId,
+    openSearch,
+    openExport,
     canDelete: canEditStructure,
   }));
+
+  // Commit the text and the new topic as one document edit. Running two
+  // event handlers here would build the second edit from a stale draft.
+  const continueEntry = (child: boolean) => {
+    if (!selectedNode || composing.current || !checkStructure(selectedNode)) return;
+    const value = pendingTitle.current;
+    const current = value === null
+      ? { ok: true, text: draft, nodeId: selectedNode.id } as const
+      : renameNode(draft, selectedNode.id, value);
+    if (!current.ok) return onEditRejected(current.error);
+    if (!current.nodeId) return onEditRejected('UNMAPPED_BRANCH');
+    const onlyRoot = !selectedNode.parentId && outline.nodes.filter(node => !node.parentId).length === 1;
+    const result = child || onlyRoot
+      ? addChild(current.text, current.nodeId, t('map.newChildDefault'))
+      : addSibling(current.text, current.nodeId, t('map.newSiblingDefault'));
+    if (result.ok) changeTitle(null);
+    commitCommand(result, true);
+  };
 
   const handleAddRoot = () => {
     if (!checkStructure(null)) return;
@@ -565,10 +649,14 @@ export function MindmapPane({
     commitCommand(demoteNode(draft, selectedNode.id));
   };
 
-  const handleToggleTask = () => {
-    if (!selectedNode || selectedNode.task === null) return;
-    commitCommand(setTask(draft, selectedNode.id, selectedNode.task !== 'done'));
+  const handleToggleTask = (node: OutlineNode) => {
+    if (!node.task || outline.byLine[node.line] !== node) return;
+    commitCommand(setTask(draft, node.id, node.task !== 'done'));
   };
+
+  // The SVG listener lives for the whole document, but task edits always
+  // use the latest draft, including unsaved title and structure changes.
+  React.useLayoutEffect(() => { toggleTaskRef.current = handleToggleTask; });
 
   const handleDelete = () => {
     if (!selectedNode) return;
@@ -636,13 +724,17 @@ export function MindmapPane({
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey) {
       e.preventDefault();
       e.stopPropagation();
-      const rootCount = outline.nodes.filter((node) => node.parentId === null).length;
-      if (selectedNode.parentId === null && rootCount === 1) handleAddChild();
-      else handleAddSibling();
+      continueEntry(e.shiftKey);
       return;
     }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
 
+    if (e.key === ' ' && selectedNode.task && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      handleToggleTask(selectedNode);
+      return;
+    }
     if (arrowKey) {
       e.preventDefault();
       e.stopPropagation();
@@ -684,22 +776,58 @@ export function MindmapPane({
     }
   };
 
-  const focusNodeOnCanvas = (node: OutlineNode) => {
+  const focusNodeOnCanvas = (node: OutlineNode, fromSearch = false) => {
+    window.clearTimeout(findTimer.current);
+    const ticket = ++navigation.current;
     setSelectedId(node.id);
-    requestAnimationFrame(focusStage);
+    if (!fromSearch) requestAnimationFrame(focusStage);
     const svg = svgRef.current;
     const mm = mmRef.current;
-    if (!svg || !mm) return;
-    const groups = svg.querySelectorAll('g.markmap-node');
-    for (const g of Array.from(groups)) {
-      if (extractStartLine(g) === node.line) {
-        const d3Node = (g as any).__data__?.data;
-        if (d3Node && typeof mm.ensureVisible === 'function') {
-          mm.ensureVisible(d3Node).catch(() => {});
-        }
-        break;
+    const tree = mm?.state?.data;
+    if (!svg || !mm || !tree || rendered.current?.byLine.get(node.line)?.id !== node.id) return;
+    const ancestors: INode[] = [];
+    const target = findTopic(tree, node.line, ancestors);
+    if (!target) return;
+    const folds = ancestors.filter(ancestor => ancestor.payload?.fold);
+    const reveal = async () => {
+      if (folds.length) {
+        for (const ancestor of folds) ancestor.payload!.fold = 0;
+        await mm.renderData();
       }
-    }
+      if (mmRef.current !== mm || mm.state.data !== tree || navigation.current !== ticket) return;
+      const top = findInput.current?.getBoundingClientRect().bottom ?? 0;
+      await mm.ensureVisible(target, {
+        left: 20, right: 20, top: Math.max(64, top - svg.getBoundingClientRect().top + 16), bottom: 50,
+      });
+    };
+    void reveal().catch(() => {}); // Another navigation can interrupt the transition.
+  };
+
+  const closeSearch = () => {
+    window.clearTimeout(findTimer.current);
+    setSearchOpen(false);
+    focusStage();
+  };
+
+  const changeSearch = (value: string) => {
+    setQuery(value);
+    window.clearTimeout(findTimer.current);
+    const term = value.trim().toLowerCase();
+    if (!term) return;
+    // Only typing or deliberate navigation should move the camera. Changes
+    // to the document while the search bar stays open update counts alone.
+    findTimer.current = window.setTimeout(() => {
+      if (document.activeElement !== findInput.current || rendered.current?.outline !== outline) return;
+      const first = outline.nodes.find(node => node.label.toLowerCase().includes(term));
+      if (first) focusNodeOnCanvas(first, true);
+    }, 180);
+  };
+
+  const stepSearch = (direction: number) => {
+    if (!matches.length) return;
+    const start = matchIndex < 0 && direction < 0 ? 0 : matchIndex;
+    focusNodeOnCanvas(matches[(start + direction + matches.length) % matches.length], true);
+    findInput.current?.focus({ preventScroll: true });
   };
 
   // Compute display depth for each outline node
@@ -791,12 +919,14 @@ export function MindmapPane({
             </button>
             <button
               type="button"
-              className="mm-btn mm-btn-ghost mm-btn-sm"
-              onClick={handleReset}
+              className={`mm-btn mm-btn-surface mm-btn-sm${searchOpen ? ' is-pressed' : ''}`}
+              onClick={openSearch}
               disabled={isEmpty}
-              title={t('map.reset')}
+              aria-label={t('map.find')}
+              title={t('map.findHint')}
             >
-              {t('map.reset')}
+              <IconSearch size={16} />
+              <span>{t('map.findButton')}</span>
             </button>
             <button
               type="button"
@@ -814,9 +944,9 @@ export function MindmapPane({
               className="mm-btn mm-btn-surface mm-btn-sm"
               disabled={isEmpty}
               aria-label={t('export.button')}
-              title={t('export.button')}
+              title={t('export.button') + ' (Ctrl+Shift+E)'}
               aria-haspopup="dialog"
-              onClick={() => { if (svgRef.current) onExport(svgRef.current); }}
+              onClick={openExport}
             >
               <IconExport size={15} />
               <span>{t('export.button')}</span>
@@ -847,6 +977,55 @@ export function MindmapPane({
             </button>
           </div>
         </div>
+
+        {searchOpen && !isEmpty && (
+          <div className="mm-map-search" role="search" aria-label={t('map.find')}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                closeSearch();
+              }
+            }}>
+            <input id="mm-map-query" className="mm-input" type="search" ref={findInput}
+              aria-label={t('map.find')} placeholder={t('map.find')} defaultValue={query}
+              autoComplete="off" spellCheck={false}
+              onChange={event => {
+                if (!(event.nativeEvent as InputEvent).isComposing) changeSearch(event.target.value);
+              }}
+              onCompositionStart={() => window.clearTimeout(findTimer.current)}
+              onCompositionEnd={event => changeSearch(event.currentTarget.value)}
+              onKeyDown={event => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.key === 'F2' && matchIndex >= 0) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  closeSearch();
+                  focusTitleEditor(false);
+                } else if (event.key === 'Enter' || event.key === 'F3') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  stepSearch(event.shiftKey ? -1 : 1);
+                }
+              }} />
+            <span role="status" className="mm-find-count">
+              {query.trim() ? `${matchIndex + 1} / ${matches.length}` : ''}
+            </span>
+            <button type="button" className="mm-icon-btn" disabled={!matches.length}
+              onClick={() => stepSearch(-1)} aria-label={t('map.previousMatch')} title={t('map.previousMatch')}>
+              <IconArrowUp size={16} />
+            </button>
+            <button type="button" className="mm-icon-btn" disabled={!matches.length}
+              onClick={() => stepSearch(1)} aria-label={t('map.nextMatch')} title={t('map.nextMatch')}>
+              <IconArrowDown size={16} />
+            </button>
+            <button type="button" className="mm-icon-btn" onClick={closeSearch}
+              aria-label={t('action.close')} title={t('action.close') + ' (Esc)'}>
+              <IconClose size={16} />
+            </button>
+          </div>
+        )}
 
         <svg
           key={hasError ? 'failed' : 'map'}
@@ -942,6 +1121,11 @@ export function MindmapPane({
                     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                     if (e.key === 'Enter') {
                       e.preventDefault();
+                      if ((e.ctrlKey || e.metaKey) && !e.altKey && !hasError) {
+                        e.stopPropagation();
+                        continueEntry(e.shiftKey);
+                        return;
+                      }
                       if (commitRename()) {
                         e.currentTarget.blur();
                         // Finish editing -> focus the map: Enter re-edits at
@@ -962,7 +1146,7 @@ export function MindmapPane({
                     <input
                       type="checkbox"
                       checked={selectedNode.task === 'done'}
-                      onChange={handleToggleTask}
+                      onChange={() => handleToggleTask(selectedNode)}
                     />
                     <span>{t('map.taskDone')}</span>
                   </label>
@@ -1039,7 +1223,7 @@ export function MindmapPane({
                     type="button"
                     role="treeitem"
                     aria-selected={isSelected}
-                    className={`mm-outline-item${isSelected ? ' is-selected' : ''}`}
+                    className={`mm-outline-item${isSelected ? ' is-selected' : ''}${matchedLines.has(node.line) ? ' is-match' : ''}`}
                     style={{ paddingLeft: `${10 + depth * 14}px` }}
                     onClick={() => focusNodeOnCanvas(node)}
                     title={node.label}

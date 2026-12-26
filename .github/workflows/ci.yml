@@ -24,6 +24,6 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run build
-      - run: git diff --exit-code -- plugin/client/dist/client.js plugin/LICENSE plugin/THIRD_PARTY_NOTICES.md
+      - run: git diff --exit-code -- plugin/client/dist/client.js plugin/host/vendor plugin/LICENSE plugin/THIRD_PARTY_NOTICES.md
       - run: npm test
       - run: npm run test:browser

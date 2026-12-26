@@ -2,6 +2,10 @@
 
 The original project code in this repository is licensed under the MIT + NO CLAUDE License (MITNC-1.0); see [LICENSE](LICENSE). Third-party components remain under their own licenses and copyright notices below. The MITNC-1.0 grant does not replace or restrict any rights those third parties grant you under their original licenses.
 
+## Offline PDF export
+
+Map Sans is an OFL-1.1 derivative of Noto Sans SC, Noto Sans Symbols 2 and Noto Emoji. The font retains its separate OFL terms. The plugin includes the copyright notices, license texts and a record of the source files in its `fonts/` directory. The bundled Node font reader includes Fontkit, restructure, unicode-properties and unicode-trie. Their license texts are distributed in `host/vendor/LICENSES.txt` inside the plugin.
+
 ## Adapted from DeepSeek Harness
 
 The image destination resolver in `plugin/client/src/images.ts` adapts logic from `@deepseek-ai/dsh-util-workspace-path` and `@deepseek-ai/dsh-client-ui-sidebar-documentpreview` 0.3.0-rc.4. Those DSH packages are Copyright (c) 2026 DeepSeek and licensed under the MIT License:
@@ -86,6 +90,7 @@ The browser bundle includes code from the following npm packages after `npm ci`.
 | `react` | 19.3.1 | MIT |
 | `react-dom` | 19.3.1 | MIT |
 | `scheduler` | 0.28.0 | MIT |
+| `svgpath` | 2.6.0 | MIT |
 | `uc.micro` | 2.1.0 | MIT |
 | `yaml` | 2.9.1 | ISC |
 
@@ -1825,6 +1830,34 @@ NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+### svgpath 2.6.0
+
+License: MIT
+
+```text
+(The MIT License)
+
+Copyright (C) 2013-2015 by Vitaly Puzrin
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ```
 
 ### uc.micro 2.1.0

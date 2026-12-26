@@ -74,6 +74,10 @@ async function rpcCall<T>(
 }
 
 export const api = {
+  pdfFont(characters: string): Promise<{ glyphs: [number, number][]; length: number; data: string }> {
+    return rpcCall('pdfFont', { characters });
+  },
+
   exportMap(params: { path: string; format: 'png' | 'pdf'; data: string }): Promise<{ path: string }> {
     return rpcCall('export', params);
   },

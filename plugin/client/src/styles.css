@@ -1,5 +1,5 @@
 /* Markmap Studio — Atelier / Cartographer's Desk */
-:root {
+:root, .mm-studio[data-mm-theme="light"] {
   color-scheme: light;
   --mm-bg-base: #f7f7f3;
   --mm-bg-layer-1: #fffefa;
@@ -18,7 +18,7 @@
   background: var(--mm-bg-base);
 }
 
-:root[data-mm-theme="dark"] {
+:root[data-mm-theme="dark"], .mm-studio[data-mm-theme="dark"] {
   color-scheme: dark;
   --mm-bg-base: #171a1d;
   --mm-bg-layer-1: #202428;
@@ -1455,6 +1455,35 @@ button, input, select, textarea {
   flex-wrap: wrap;
 }
 
+.mm-map-search {
+  position: absolute;
+  z-index: 5;
+  top: 60px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  width: min(368px, calc(100% - 24px));
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--mm-border-l1);
+  border-radius: 8px;
+  background: var(--mm-bg-layer-1);
+  box-shadow: var(--mm-elevation-sm);
+}
+
+.mm-map-search .mm-input {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 32px;
+}
+
+.mm-find-count {
+  margin: 0 6px;
+  white-space: nowrap;
+  font: 12px var(--mm-font-mono);
+  color: var(--mm-fg-muted);
+}
+
 .mm-map-hud-bottom {
   position: absolute;
   left: 14px;
@@ -1587,6 +1616,14 @@ button, input, select, textarea {
   fill: currentColor;
 }
 
+.mm-studio .markmap-foreign svg.mm-task-icon {
+  cursor: pointer;
+}
+
+.mm-studio .markmap-foreign svg.mm-task-icon:hover {
+  fill: var(--mm-brand);
+}
+
 .mm-studio .markmap-foreign > div {
   width: var(--markmap-max-width);
   text-align: left;
@@ -1632,6 +1669,11 @@ button, input, select, textarea {
 
 .mm-studio .markmap-node:hover .markmap-foreign > div > div {
   background: var(--mm-hover-fill);
+}
+
+.mm-studio .markmap-node.mm-node-match .markmap-foreign > div > div,
+.mm-outline-item.is-match:not(.is-selected) {
+  background: var(--mm-warn-soft);
 }
 
 .mm-studio .markmap-node.mm-node-selected .markmap-foreign > div > div {

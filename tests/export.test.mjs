@@ -44,6 +44,19 @@ async function setup(t, single = false) {
   return { request, data, file, folder, workspace, input: { path: file, format: 'png', data: png } }
 }
 
+test('the PDF font RPC returns only subsets of the bundled face, including for single-file sessions', async t => {
+  const { request, folder, file } = await setup(t, true)
+  const { ok, result } = await request({ characters: '汉字A🚀' }, 'pdfFont')
+  assert.equal(ok, true)
+  assert.equal(result.glyphs.length, 4)
+  assert.ok(result.glyphs.every(([id, width]) => id > 0 && width > 0))
+  assert.ok(result.length > 0 && result.length < 10000)
+  for (const params of [{}, { characters: 'AA' }, { characters: 'A', path: file }, { characters: 3 }]) {
+    assert.equal((await request(params, 'pdfFont')).error.code, 'INVALID_REQUEST')
+  }
+  assert.deepEqual(await readdir(folder), ['脑图.v1.MARKDOWN'])
+})
+
 test('workspace exports derive the destination, preserve existing files and number concurrent copies', async t => {
   const { request, input, folder, file } = await setup(t)
   const occupied = join(folder, '脑图.v1.png')

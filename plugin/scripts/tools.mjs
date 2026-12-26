@@ -72,7 +72,7 @@ export const tools = [
     name: 'markmap_rpc', title: 'Markmap document operations',
     description: 'Local file operations for an existing editor session.',
     inputSchema: schema({
-      session: string, method: { type: 'string', enum: ['bootstrap', 'open', 'list', 'stat', 'save', 'create', 'image', 'export'] },
+      session: string, method: { type: 'string', enum: ['bootstrap', 'open', 'list', 'stat', 'save', 'create', 'image', 'export', 'pdfFont'] },
       params: { type: 'object' }
     }, ['session', 'method', 'params']),
     _meta: appOnly

@@ -5,6 +5,7 @@ import { cp, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { client } from '../tests/mcp-client.mjs'
+import { readPdf } from '../tests/read-pdf.mjs'
 
 const repo = resolve(import.meta.dirname, '..')
 const dir = await mkdtemp(join(repo, '.test-panel-'))
@@ -109,8 +110,14 @@ try {
   await frame.locator('html[data-mm-theme="dark"]').waitFor()
   const dark = await exportFile('png')
   assert.deepEqual(await background(dark), [23, 26, 29, 255])
-  const pdf = await exportFile('pdf', 'light')
-  assert.equal(pdf.toString('ascii', 0, 5), '%PDF-')
+  const pdf = readPdf(await exportFile('pdf', 'light'))
+  assert.deepEqual(pdf.missing, [])
+  assert.match(pdf.lines.join(''), /图片，也能成为主题/)
+  assert.ok(pdf.titles.includes('写法备忘'))
+  assert.match(pdf.content, / c S\b/)
+  assert.equal(pdf.images.length, 0, 'The local illustrations should remain vector')
+  assert.equal(pdf.forms.length, 2, 'Multiple references should reuse one vector form')
+  assert.ok(pdf.artLines.includes('想法') && pdf.artLines.includes('行动'))
   assert.equal(await frame.locator('html').getAttribute('data-mm-theme'), 'dark')
   const select = () => frame.locator('g.markmap-node foreignObject').filter({ hasText: '写法备忘' }).click()
   await select()

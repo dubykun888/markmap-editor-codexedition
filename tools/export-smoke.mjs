@@ -1,12 +1,11 @@
-// Verify real downloads from the bundled editor, including the pixels embedded in PDF.
+// Verify actual PNG pixels and independently decode the vector PDF and its Unicode text.
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
-import { inflateSync } from 'node:zlib'
 import { chromium } from 'playwright-core'
 import { startServer } from '../plugin/host/index.js'
 import { collectRoots } from '../plugin/host/paths.js'
+import { readPdf } from '../tests/read-pdf.mjs'
 
 const repo = resolve(import.meta.dirname, '..')
 const directory = await mkdtemp(join(repo, '.test-export-'))
@@ -22,7 +21,7 @@ const source = [
 
 async function inspectPng(page, bytes, dark) {
   assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
-  const { width, height, hash, corners, text, badge } = await page.evaluate(async ({ data, dark }) => {
+  const { width, height, corners, text, badge } = await page.evaluate(async ({ data, dark }) => {
     const binary = Uint8Array.from(atob(data), char => char.charCodeAt(0))
     const image = await createImageBitmap(new Blob([binary], { type: 'image/png' }))
     const { width, height } = image
@@ -30,7 +29,6 @@ async function inspectPng(page, bytes, dark) {
     ctx.drawImage(image, 0, 0)
     image.close()
     const rgba = ctx.getImageData(0, 0, width, height).data
-    const rgb = new Uint8Array(width * height * 3)
     const corners = [0, width - 1, width * (height - 1), width * height - 1]
       .map(p => [...rgba.slice(p * 4, p * 4 + 4)])
     // Only the Chinese root and two leaves occupy these outer columns.
@@ -39,42 +37,33 @@ async function inspectPng(page, bytes, dark) {
     let badge = 0
     for (let p = 0; p < width * height; p++) {
       const i = p * 4, x = p % width
-      rgb[p * 3] = rgba[i]
-      rgb[p * 3 + 1] = rgba[i + 1]
-      rgb[p * 3 + 2] = rgba[i + 2]
       if (rgba[i] === 38 && rgba[i + 1] === 75 && rgba[i + 2] === 68) badge++ // atlas-badge.svg
       if (Math.abs(rgba[i] - r) + Math.abs(rgba[i + 1] - g) + Math.abs(rgba[i + 2] - b) > 24) continue
       if (x < width / 4) text[0]++
       if (x > width * 3 / 4) text[p < width * height / 2 ? 1 : 2]++
     }
-    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', rgb))]
-    return { width, height, hash, corners, text, badge }
+    return { width, height, corners, text, badge }
   }, { data: bytes.toString('base64'), dark })
   for (const pixel of corners) assert.deepEqual(pixel, dark ? [23, 26, 29, 255] : [247, 247, 243, 255])
   assert.ok(text.every(count => count > 40), 'Missing Chinese root or leaf text: ' + text)
   assert.ok(badge > 300, 'Missing local SVG in PNG')
-  return { width, height, hash: Buffer.from(hash) }
+  return { width, height, dark }
 }
 
 function inspectPdf(bytes, png) {
-  assert.ok(bytes.length > 4096, 'Truncated PDF')
-  const pdf = bytes.toString('latin1')
-  assert.match(pdf, /^%PDF-1\.4/)
-  const [, xref] = pdf.match(/startxref\s+(\d+)\s+%%EOF\s*$/)
-  assert.ok(pdf.startsWith('xref\n', Number(xref)), 'Invalid PDF cross-reference offset')
-  assert.equal(pdf.match(/\/Type\s*\/Page\b/g)?.length, 1)
-  const [, w, h] = pdf.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/)
-  assert.ok([w, h].every(n => Number(n) > 0 && Number(n) <= 14400), 'Invalid PDF page dimensions')
-  assert.ok(Math.abs(w / h - png.width / png.height) < 0.001, 'PDF page distorts the map')
-  assert.ok(pdf.includes(w + ' 0 0 ' + h + ' 0 0 cm\n/Map Do'), 'Map must fill the PDF page without clipping')
-  const image = pdf.match(/\/Subtype \/Image \/Width (\d+) \/Height (\d+)([^\n]*?)\/Length (\d+) >>\nstream\n/)
-  assert.ok(image, 'Missing PDF image stream')
-  assert.deepEqual([Number(image[1]), Number(image[2])], [png.width, png.height])
-  const start = image.index + image[0].length
-  const data = bytes.subarray(start, start + Number(image[4]))
-  const rgb = image[3].includes('/FlateDecode') ? inflateSync(data) : data
-  assert.equal(rgb.length, png.width * png.height * 3)
-  assert.deepEqual(createHash('sha256').update(rgb).digest(), png.hash, 'PDF pixels differ from the full PNG')
+  const pdf = readPdf(bytes)
+  assert.deepEqual(pdf.dimensions, [png.width * 0.375, png.height * 0.375])
+  const expected = ['脑图中心中文主题', '图片', '画布右上方的中文分支', '另一个分支', '画布右下方的中文分支']
+  assert.deepEqual(pdf.titles, expected)
+  assert.equal(pdf.lines.join('').replace(/\s/g, ''), expected.join(''))
+  assert.deepEqual(pdf.missing, [])
+  const background = pdf.content.split('\n')[1].split(' ').slice(0, 3).map(n => Math.round(n * 255))
+  assert.deepEqual(background, png.dark ? [23, 26, 29] : [247, 247, 243])
+  assert.equal(pdf.content.match(/ c S\b/g)?.length, 4, 'All four branches must be vector curves')
+  assert.match(pdf.content, /\/Im0 Do/)
+  assert.equal(pdf.images.length, 0)
+  assert.equal(pdf.forms.length, 1)
+  assert.match(pdf.forms[0].stream.toString(), / c h f\b/)
 }
 
 let host, browser
@@ -140,15 +129,30 @@ try {
   inspectPdf(await download('pdf', 'light'), light)
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.waitForTimeout(450)
-  inspectPdf(await download('pdf', 'auto'), dark)
+  inspectPdf(await download('pdf', 'auto', true), dark)
   await button('自动对齐').click()
   await page.waitForTimeout(500)
   const columns = await inspectPng(page, await download('png', 'light'), false)
   assert.notEqual(columns.width, light.width, 'Aligned export must use the new column widths')
   inspectPdf(await download('pdf', 'light'), columns)
+  await page.getByRole('tab', { name: /纯文本/ }).click()
+  const long = '自动对齐后的标题也能完整复制'.repeat(5)
+  await page.locator('.mm-plain-textarea').fill(
+    '# 编辑中的标题\n## 即将上线 🚀\n- [x] 支持 **中文** 和 *English*\n- ' + long + '\n## 折叠主题\n### 隐藏内容')
+  await page.getByRole('tab', { name: /脑图/ }).click()
+  await svg.locator('g.markmap-node').filter({ hasText: '折叠主题' }).locator('circle').dispatchEvent('click')
+  await svg.locator('foreignObject').filter({ hasText: '隐藏内容' }).waitFor({ state: 'detached' })
+  const edited = readPdf(await download('pdf', 'dark'))
+  assert.equal(edited.images.length, 0, 'A map without images should be fully vector')
+  assert.deepEqual(edited.titles, ['编辑中的标题', '即将上线 🚀', '支持 中文 和 English', long, '折叠主题'])
+  assert.equal(edited.lines.join('').replace(/\s/g, ''), edited.titles.join('').replace(/\s/g, ''))
+  assert.ok(edited.lines.length > edited.titles.length)
+  assert.match(edited.content, /2 Tr/)
+  assert.doesNotMatch(edited.content, /3 Tr/)
+  assert.deepEqual(edited.missing, [])
   assert.equal(await readFile(file, 'utf8'), source)
   assert.deepEqual(errors, [])
-  console.log('Export smoke passed: PNG, PDF, themes, Chinese text, local SVG, offscreen branches, viewport.')
+  console.log('Export smoke passed: PNG, vector PDF, selectable text, bookmarks, wraps, themes, SVG, folds and viewport.')
 } finally {
   await browser?.close()
   host?.server.close()

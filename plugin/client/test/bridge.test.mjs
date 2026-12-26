@@ -163,11 +163,13 @@ test('local images use session RPC and release their blob on removal', async () 
   send({ id: call.id, result: { structuredContent: { ok: true, result } } });
   await tick();
   assert.match(img.src, /^blob:/);
+  assert.equal(await app.localImage(img).blob.text(), '<svg/>');
   const response = await fetch(img.src);
   assert.equal(response.headers.get('content-type'), result.mimeType);
   assert.equal(await response.text(), '<svg/>');
   img.isConnected = false;
   refresh();
+  assert.equal(app.localImage(img), undefined);
   await assert.rejects(fetch(img.src));
   assert.deepEqual(sent, []);
 });
